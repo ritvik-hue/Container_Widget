@@ -70,25 +70,102 @@ export type WidgetEvent =
   | { type: 'FILTER_CHANGE'; payload: Record<string, unknown> };
 
 // ---------------------------------------------------------------------------
-// WidgetTemplate — replace with your widget's config shape after init-widget.sh
+// ContainerWidget — purely visual layout container. No data bindings.
 // ---------------------------------------------------------------------------
 
-export interface WidgetTemplateUIConfig {
-  // Add your widget's render config fields here.
-  // Example:
-  //   title: string;
-  //   variable: string;       // bindable — user types {{topic}}
-  //   style: { card: { wrapInCard: boolean; bg: string } };
-  style: {
-    card: { wrapInCard: boolean; bg: string };
+// ---------------------------------------------------------------------------
+// Alerts (Container Widget)
+// ---------------------------------------------------------------------------
+
+export type AlertTargetType = 'UNS' | 'String';
+export type AlertOperator = '>' | '<' | '=' | '!=' | '<>' | '><';
+export type AlertStringOperator =
+  | 'contains'
+  | 'not_contains'
+  | 'equals'
+  | 'not_equals'
+  | 'starts_with'
+  | 'ends_with';
+
+export interface AlertTimeInterval {
+  id: string;
+  startTime: string; // "HH:MM" 24h
+  endTime: string;
+}
+
+export interface Alert {
+  id: string;
+  label: string;
+  targetType: AlertTargetType;
+  isString: boolean;
+  source: { unsPath: string };           // bindable when targetType === 'UNS'
+  operator: AlertOperator | '';
+  stringOperator: AlertStringOperator | '';
+  value: number | null;
+  stringValue: string;
+  startRange: number | null;
+  endRange: number | null;
+  backgroundColor: string;
+  strokeColor: string;
+  valueRestriction: {
+    enabled: boolean;
+    min: number | null;
+    max: number | null;
+  };
+  validityTimeInterval: {
+    enabled: boolean;
+    intervals: AlertTimeInterval[];
   };
 }
 
-export interface WidgetTemplateEnvelope {
+export const ALERT_OPERATOR_OPTIONS: Array<{ value: AlertOperator; label: string }> = [
+  { value: '>',  label: '> (Greater Than)' },
+  { value: '<',  label: '< (Less Than)' },
+  { value: '=',  label: '= (Equal to)' },
+  { value: '!=', label: '!= (Not equal to)' },
+  { value: '<>', label: '<> (Range)' },
+  { value: '><', label: '>< (Out from range)' },
+];
+
+export const ALERT_STRING_OPERATOR_OPTIONS: Array<{ value: AlertStringOperator; label: string }> = [
+  { value: 'contains',     label: 'Contains' },
+  { value: 'not_contains', label: 'Does not contain' },
+  { value: 'equals',       label: 'Equals' },
+  { value: 'not_equals',   label: 'Not equal to' },
+  { value: 'starts_with',  label: 'Starts with' },
+  { value: 'ends_with',    label: 'Ends with' },
+];
+
+export function operatorTakesRange(op: AlertOperator | ''): boolean {
+  return op === '<>' || op === '><';
+}
+
+export interface ContainerWidgetUIConfig {
+  name: string;                // displayed title above the container body
+  size: {
+    width: number;             // px
+    height: number;            // px
+  };
+  stroke: {
+    enabled: boolean;
+    width: number;             // px
+    color: string;             // hex
+  };
+  borderRadius: {              // px per corner
+    tl: number;
+    tr: number;
+    br: number;
+    bl: number;
+  };
+  backgroundColor: string;     // hex
+  alerts: Alert[];
+}
+
+export interface ContainerWidgetEnvelope {
   _id: string;
-  type: 'WidgetTemplate';
+  type: 'ContainerWidget';
   general: { title: string };
   timeConfig?: TimeConfig;
-  uiConfig: WidgetTemplateUIConfig;
+  uiConfig: ContainerWidgetUIConfig;
   dynamicBindingPathList: Array<BindingEntry>;
 }
