@@ -10,7 +10,7 @@
     "deploy": "claude /deploy-review"
   },
   "dependencies": {
-    "@faclon-labs/design-sdk": "^0.6.1",
+    "@faclon-labs/design-sdk": "^0.6.2",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-feather": "^2.0.10"

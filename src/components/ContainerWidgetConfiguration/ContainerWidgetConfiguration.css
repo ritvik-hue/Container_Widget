@@ -55,6 +55,19 @@
   gap: var(--spacing-03, 8px);
 }
 
+.dpw-config__size-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--spacing-03, 8px);
+  align-items: end;
+}
+
+.dpw-config__lock {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+
 .dpw-config__section {
   display: flex;
   flex-direction: column;

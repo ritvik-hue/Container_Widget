@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, KeyboardEvent } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { TextInput } from '@faclon-labs/design-sdk/TextInput';
 import { Divider } from '@faclon-labs/design-sdk/Divider';
 import { ColorInput } from '@faclon-labs/design-sdk/ColorPicker';
@@ -6,7 +6,7 @@ import { IconButton } from '@faclon-labs/design-sdk/IconButton';
 import { Tooltip } from '@faclon-labs/design-sdk/Tooltip';
 import { ProductAccordionItem } from '@faclon-labs/design-sdk/ProductAccordion';
 import { Badge } from '@faclon-labs/design-sdk/Badge';
-import { Maximize2, Minimize2, Plus, Minus } from 'react-feather';
+import { Maximize2, Minimize2, Plus, Minus, Lock, Unlock } from 'react-feather';
 import { Alert, BindingEntry, ContainerWidgetEnvelope, ContainerWidgetUIConfig } from '../../iosense-sdk/types';
 import { useUNSTree, UNSTree } from '../../iosense-sdk/useUNSTree';
 import { AddAlertPanel } from './panels/AddAlertPanel';
@@ -95,7 +95,8 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
     config?.uiConfig ?? DEFAULT_CONFIG,
   );
   const [perCornerMode, setPerCornerMode] = useState<boolean>(false);
-  const [radiusDraft, setRadiusDraft] = useState<string | null>(null);
+  const [aspectLocked, setAspectLocked] = useState<boolean>(false);
+  const [aspectRatio, setAspectRatio] = useState<number>(1);
   const [alertsExpanded, setAlertsExpanded] = useState<boolean>(true);
   const [alertModalOpen, setAlertModalOpen] = useState<boolean>(false);
   const [editingAlert, setEditingAlert] = useState<Alert | null>(null);
@@ -128,7 +129,6 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
       setUi(config.uiConfig);
       const { tl, tr, br, bl } = config.uiConfig.borderRadius;
       setPerCornerMode(!(tl === tr && tr === br && br === bl));
-      setRadiusDraft(null);
     } else {
       onChange(buildEnvelope(undefined, DEFAULT_CONFIG));
     }
@@ -136,6 +136,15 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
 
   function update(patch: Partial<ContainerWidgetUIConfig>) {
     const next = { ...ui, ...patch };
+    setUi(next);
+    onChange(buildEnvelope(config, next));
+  }
+
+  function updateRadius(patch: Partial<ContainerWidgetUIConfig['borderRadius']>) {
+    const next: ContainerWidgetUIConfig = {
+      ...ui,
+      borderRadius: { ...ui.borderRadius, ...patch },
+    };
     setUi(next);
     onChange(buildEnvelope(config, next));
   }
@@ -148,12 +157,38 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
     update({ size: { ...ui.size, ...patch } });
   }
 
+  function changeWidth(w: number) {
+    if (aspectLocked && aspectRatio > 0) {
+      const h = Math.max(0, Math.round(w / aspectRatio));
+      update({ size: { width: w, height: h } });
+    } else {
+      updateSize({ width: w });
+    }
+  }
+
+  function changeHeight(h: number) {
+    if (aspectLocked && aspectRatio > 0) {
+      const w = Math.max(0, Math.round(h * aspectRatio));
+      update({ size: { width: w, height: h } });
+    } else {
+      updateSize({ height: h });
+    }
+  }
+
+  function toggleAspectLock() {
+    if (!aspectLocked) {
+      const { width, height } = ui.size;
+      if (width > 0 && height > 0) setAspectRatio(width / height);
+    }
+    setAspectLocked((v) => !v);
+  }
+
   function updateRadiusAll(n: number) {
-    update({ borderRadius: { tl: n, tr: n, br: n, bl: n } });
+    updateRadius({ tl: n, tr: n, br: n, bl: n });
   }
 
   function updateRadiusCorner(patch: Partial<ContainerWidgetUIConfig['borderRadius']>) {
-    update({ borderRadius: { ...ui.borderRadius, ...patch } });
+    updateRadius(patch);
   }
 
   function openAddAlert(e: React.MouseEvent) {
@@ -189,19 +224,8 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
 
   const { tl, tr, br, bl } = ui.borderRadius;
   const allEqual = tl === tr && tr === br && br === bl;
-  const singleValue = radiusDraft ?? (allEqual ? String(tl) : '');
+  const singleValue = allEqual ? String(tl) : '';
   const singlePlaceholder = allEqual ? '0' : 'Mixed';
-
-  function handleSingleRadiusKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      if (radiusDraft !== null) {
-        updateRadiusAll(pos(radiusDraft));
-        setRadiusDraft(null);
-      }
-    } else if (e.key === 'Escape') {
-      setRadiusDraft(null);
-    }
-  }
 
   return (
     <div className="dpw-config" ref={rootRef}>
@@ -219,14 +243,14 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
 
         <Divider variant="Muted" className="dpw-config__divider" />
 
-        <div className="dpw-config__row">
+        <div className="dpw-config__size-row">
           <TextInput
             label="Width"
             type="number"
             min={0}
             suffix="px"
             value={String(ui.size.width)}
-            onChange={({ value }) => updateSize({ width: pos(value) })}
+            onChange={({ value }) => changeWidth(pos(value))}
           />
           <TextInput
             label="Height"
@@ -234,8 +258,18 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
             min={0}
             suffix="px"
             value={String(ui.size.height)}
-            onChange={({ value }) => updateSize({ height: pos(value) })}
+            onChange={({ value }) => changeHeight(pos(value))}
           />
+          <div className="dpw-config__lock">
+            <Tooltip bodyText={aspectLocked ? 'Unlock aspect ratio' : 'Lock aspect ratio'}>
+              <IconButton
+                size="Small"
+                accessibilityLabel={aspectLocked ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                icon={aspectLocked ? <Lock size={16} /> : <Unlock size={16} />}
+                onClick={toggleAspectLock}
+              />
+            </Tooltip>
+          </div>
         </div>
 
         <ColorInput
@@ -256,10 +290,7 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
                 isHighlighted
                 accessibilityLabel={perCornerMode ? 'Single Corner' : 'Individual Corners'}
                 icon={perCornerMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                onClick={() => {
-                  setPerCornerMode((m) => !m);
-                  setRadiusDraft(null);
-                }}
+                onClick={() => setPerCornerMode((m) => !m)}
               />
             </Tooltip>
           </div>
@@ -306,8 +337,7 @@ export function ContainerWidgetConfiguration(props: ContainerWidgetConfiguration
               suffix="px"
               placeholder={singlePlaceholder}
               value={singleValue}
-              onChange={({ value }) => setRadiusDraft(value)}
-              onKeyDown={handleSingleRadiusKeyDown}
+              onChange={({ value }) => updateRadiusAll(pos(value))}
             />
           )}
         </div>
